@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from typing import Optional
+from typing import Optional, List
 import os
 
 from db import get_db
@@ -39,7 +39,7 @@ def _is_safe_sql(sql: str) -> bool:
 def chat(
         payload: ChatIn,
         db: Session = Depends(get_db),
-        x_token: Optional[str] = Header(default=None, convert_underscores=False)
+        x_token: Optional[str] = Header(default=None, convert_underscores=False),
 ):
     _auth(x_token)
 
@@ -65,3 +65,35 @@ def chat(
         db.add(log)
         db.commit()
         raise HTTPException(status_code=400, detail=f"Failed to answer query: {e}")
+
+
+# ──────────────────────────────────────────────
+# 🧾 New Endpoint → Get Query Logs
+# ──────────────────────────────────────────────
+@router.get("/logs")
+def get_query_logs(
+        limit: int = 50,
+        db: Session = Depends(get_db),
+        x_token: Optional[str] = Header(default=None, convert_underscores=False),
+):
+    """
+    Retrieve the latest query logs.
+    - limit: number of logs to return (default: 50)
+    """
+    _auth(x_token)
+    logs = (
+        db.query(QueryLog)
+        .order_by(QueryLog.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": log.id,
+            "user_query": log.user_query,
+            "generated_sql": log.generated_sql,
+            "error": log.error,
+            "created_at": log.created_at,
+        }
+        for log in logs
+    ]

@@ -1,12 +1,25 @@
 # main.py
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 from db import engine, Base, ping_db
 from routers import chat
 from startup_checks import run_startup_checks, STARTUP_REPORT
 import logging
 
-app = FastAPI(title="FastAPI + Local PostgreSQL", version="1.0.0")
+app = FastAPI(title="LLM Chatbot Backend", version="1.0.0")
+
+# ──────────────────────────────────────────────
+# Enable CORS (for frontend access)
+# ──────────────────────────────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Replace with your frontend URL in production, e.g. ["http://localhost:5173"]
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+# ──────────────────────────────────────────────
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("startup")
@@ -17,7 +30,6 @@ def on_startup():
     try:
         run_startup_checks()
     except SQLAlchemyError as e:
-        # Hard fail if DB isn’t OK at boot
         raise
 
 
